@@ -1,5 +1,13 @@
 # Gabriel Connect
 
+## Baixar
+
+[![Baixar para o PC controlado](docs/baixar-controlado.svg)](https://github.com/Victor-Gabriel43/gabriel-connect/releases/latest/download/GabrielConnect-PC-Controlado.exe)
+
+[![Baixar para o PC que controla](docs/baixar-controle.svg)](https://github.com/Victor-Gabriel43/gabriel-connect/releases/latest/download/Gabriel.Connect_1.0.0_x64-setup.exe)
+
+Clique, abra o arquivo baixado e siga o que aparecer na tela.
+
 Acesso remoto privado ao computador do mercado (Bananeiras) a partir do PC de casa (João Pessoa).
 
 ## Como funciona
