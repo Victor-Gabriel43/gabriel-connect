@@ -21,8 +21,8 @@ PC de casa (João Pessoa)                     PC do mercado (Bananeiras)
 |---|---|
 | `src/` | Interface (TypeScript + CSS) — `main.ts` telas, `api.ts` ponte com o Rust, `icons.ts` |
 | `src-tauri/src/lib.rs` | Backend: status do Tailscale, teste da porta, abrir/encerrar sessão, histórico, bandeja |
-| `deploy/host/install-host.ps1` | Prepara o PC do mercado (rodar como Admin, uma vez) |
-| `deploy/client/setup-client.ps1` | Baixa o RustDesk portátil verificado para o PC de casa |
+| `deploy/host/` | `install-host.ps1` prepara o PC controlado; `host-installer.nsi` gera o instalador dele |
+| `deploy/client/setup-client.ps1` | Tailscale e RustDesk portátil no PC de casa (o instalador do app roda sozinho) |
 
 ## Desenvolvimento
 
@@ -30,49 +30,33 @@ PC de casa (João Pessoa)                     PC do mercado (Bananeiras)
 npm install
 npm run tauri dev      # app com hot reload
 npm run dev            # só a interface no navegador, com dados de exemplo
-npm run tauri build    # instalador em src-tauri/target/release/bundle/nsis/
+npm run tauri build    # instalador do app, em target/release/bundle/nsis/
+& "$env:LOCALAPPDATA\tauri\NSIS-3.13\makensis.exe" deploy\host\host-installer.nsi   # instalador do PC controlado
 ```
 
 Pré-requisitos: Node 20+, Rust (rustup), VS 2022 Build Tools (C++), WebView2.
 
-## Colocar para funcionar
+## Instalar
 
-1. **Nos dois PCs:** instale o Tailscale e entre na mesma conta (com 2FA).
-2. **PC do mercado** (PowerShell como Administrador):
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\deploy\host\install-host.ps1 -ControllerIp <IP Tailscale do PC de casa>
-   ```
-   Depois, à mão: 2FA no RustDesk, "Disable key expiry" nos dois PCs no painel do Tailscale, BIOS "Restore on AC power loss".
-3. **PC de casa:**
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\deploy\client\setup-client.ps1
-   ```
-4. Abra o Gabriel Connect › Ajustes › Conexão › informe o IP Tailscale do mercado › Salvar › Conectar.
+Baixe em [Releases](../../releases/latest). Comece pelo PC que vai controlar.
 
-Conferir o mercado a qualquer momento: `install-host.ps1 -ControllerIp <ip> -VerifyOnly`.
+1. **PC que controla:** abra `Gabriel.Connect_1.0.0_x64-setup.exe`.
+2. **PC controlado:** abra `GabrielConnect-PC-Controlado.exe`.
 
-## Preparar o PC que será controlado
+Cada instalador baixa o que falta e abre a página de login do Tailscale. Use a **mesma conta** nos dois.
+No PC controlado, ele pergunta qual PC pode controlar e pede uma senha nova (20 caracteres ou mais, sem aspas duplas nem barra invertida).
+No fim, ele mostra o IP para colocar no app, em Ajustes › Conexão.
 
-No PC controlado só entra o `install-host.ps1`. O app fica apenas no PC de casa.
+O Windows pode mostrar "O Windows protegeu o computador", porque os instaladores não têm assinatura digital paga.
+Se você baixou desta página: **Mais informações › Executar assim mesmo**.
 
-1. Instale o Tailscale (<https://tailscale.com/download>) e entre na **mesma conta** do PC de casa.
-2. Nesta página: **Code › Download ZIP**. Extraia o ZIP.
-3. Na pasta extraída, entre em `deploy\host`, clique com o botão direito num espaço vazio e escolha **Abrir no Terminal**.
-4. Abra um PowerShell **como Administrador** nessa mesma pasta:
-   ```powershell
-   Start-Process powershell -Verb RunAs -ArgumentList "-NoExit -Command Set-Location -LiteralPath '$PWD'"
-   ```
-5. Na janela nova, troque o IP pelo do PC de casa e rode:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\install-host.ps1 -ControllerIp 100.x.y.z
-   ```
-6. Crie a senha quando ele pedir: 20 caracteres ou mais, sem aspas duplas nem barra invertida.
+Depois, à mão: 2FA no RustDesk, "Disable key expiry" nos dois PCs no painel do Tailscale, BIOS "Restore on AC power loss".
 
-Para conferir depois, rode o mesmo comando com `-VerifyOnly` no fim.
+## O instalador do PC controlado
 
 ### O que ele altera
 
-- Instala o RustDesk (MSI oficial, com SHA-256 conferido) e o serviço dele, que inicia com o Windows.
+- Instala o Tailscale, se faltar, e o RustDesk (instaladores oficiais, com SHA-256 conferido). O serviço do RustDesk inicia com o Windows.
 - Define a senha permanente e as opções do RustDesk: sem servidor público, acesso por IP na porta 21118, só o IP do PC de casa.
 - Cria duas regras no Firewall do Windows, com nomes que começam por `Gabriel Connect`.
 - Liga o modo unattended do Tailscale.

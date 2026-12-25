@@ -1,0 +1,8 @@
+﻿# Started by the installers: runs one setup script and keeps the window open at the end.
+param([Parameter(Mandatory = $true)][string]$Script)
+$code = 0
+try { & (Join-Path $PSScriptRoot $Script); $code = $LASTEXITCODE }
+catch { Write-Host "`n  [xx] $($_.Exception.Message)" -ForegroundColor Red; $code = 1 }
+if ($code -ne 0) { Write-Host "`nNão terminou. Corrija o item acima e abra o instalador de novo." -ForegroundColor Yellow }
+Read-Host "`nPressione Enter para fechar" | Out-Null
+exit $code

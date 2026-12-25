@@ -28,12 +28,27 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.ico"
-    ]
+    ],
+    "resources": {
+      "../deploy/setup.ps1": "deploy/setup.ps1",
+      "../deploy/tailscale.ps1": "deploy/tailscale.ps1",
+      "../deploy/client/setup-client.ps1": "deploy/client/setup-client.ps1"
+    },
+    "windows": {
+      "nsis": {
+        "installerHooks": "installer-hooks.nsh",
+        "languages": [
+          "PortugueseBR"
+        ]
+      }
+    }
   }
 }

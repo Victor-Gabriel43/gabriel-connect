@@ -3,11 +3,11 @@
   Prepares a Windows PC to be controlled by Gabriel Connect.
 
 .DESCRIPTION
-  Run ONCE on the PC to be controlled, in PowerShell opened as Administrator, after
-  Tailscale is installed and logged in to the same account as your PC.
+  Run ONCE on the PC to be controlled, as Administrator. The installer
+  (GabrielConnect-PC-Controlado.exe) runs this script by itself.
 
   What it does:
-    1. Checks Tailscale is running and turns on unattended mode
+    1. Installs Tailscale if missing, opens its login and turns on unattended mode
        (keeps the tunnel up before anyone logs in to Windows).
     2. Installs RustDesk (official MSI from GitHub, SHA-256 checked) and its Windows service.
     3. Sets a permanent password and hardens RustDesk:
@@ -24,6 +24,7 @@
 .PARAMETER ControllerIp
   Tailscale IP of YOUR PC (João Pessoa). Shown in Gabriel Connect ›
   Ajustes › Conexão, or with `tailscale ip -4` on your PC.
+  Left out, the script lists the PCs of your Tailscale network and asks.
 
 .PARAMETER VerifyOnly
   Only print the checks; change nothing.
@@ -33,7 +34,6 @@
 #>
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory = $true)]
   [ValidatePattern('^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}$')]
   [string]$ControllerIp,
   [switch]$VerifyOnly
@@ -43,7 +43,7 @@ $ErrorActionPreference = 'Stop'
 $Port = 21118
 $RuleAllow = 'Gabriel Connect - RustDesk via Tailscale'
 $RuleBlock = 'Gabriel Connect - Block RustDesk from other PCs'
-$Tailscale = 'C:\Program Files\Tailscale\tailscale.exe'
+. (Join-Path $PSScriptRoot '..\tailscale.ps1')
 $RustDesk = 'C:\Program Files\RustDesk\rustdesk.exe'
 
 function Step($t) { Write-Host "`n== $t" -ForegroundColor Cyan }
@@ -91,22 +91,40 @@ function Test-Host {
 
 if ($VerifyOnly) { Test-Host; exit 0 }
 
+
 # --------------------------------------------------------------- tailscale
 Step '1/5 Tailscale'
-if (-not (Test-Path $Tailscale)) {
-  Fail 'Instale o Tailscale (tailscale.com/download), entre na MESMA conta do seu PC e rode este script de novo.'
-  exit 1
-}
-$st = & $Tailscale status --json | ConvertFrom-Json
-if ($st.BackendState -ne 'Running') { Fail 'Abra o Tailscale e faça login antes de continuar.'; exit 1 }
+Install-Tailscale
+$st = Connect-Tailscale
+Ok 'Tailscale conectado.'
 $ErrorActionPreference = 'Continue'
 & $Tailscale set --unattended=true
 $ErrorActionPreference = 'Stop'
 if ($LASTEXITCODE -eq 0) { Ok 'Modo unattended ligado (funciona antes do login do Windows).' }
 else { Warn 'Não consegui ligar o unattended pela linha de comando. No ícone do Tailscale: Preferences › Run unattended.' }
-$peerIps = @($st.Peer.PSObject.Properties.Value | ForEach-Object { $_.TailscaleIPs } )
-if ($peerIps -contains $ControllerIp) { Ok "Seu PC ($ControllerIp) está na rede privada." }
-else { Warn "Seu PC ($ControllerIp) não apareceu na rede deste Tailscale. Confira se é a mesma conta." }
+
+# Only this one PC will be able to connect, so the person confirms which it is.
+function Get-OtherPcs {
+  $peers = (Get-TailscaleStatus).Peer
+  if (-not $peers) { return }
+  $peers.PSObject.Properties.Value | Where-Object { $_.OS -eq 'windows' } | ForEach-Object {
+    $ip = $_.TailscaleIPs | Where-Object { $_ -like '100.*' } | Select-Object -First 1
+    if ($ip) { [pscustomobject]@{ Name = $_.HostName; Ip = $ip } }
+  }
+}
+while (-not $ControllerIp) {
+  $pcs = @(Get-OtherPcs)
+  if ($pcs.Count -eq 0) {
+    Warn 'Nenhum outro PC com Windows nesta conta do Tailscale.'
+    Read-Host '  Instale o Gabriel Connect no PC que vai controlar, entre na mesma conta e pressione Enter' | Out-Null
+    continue
+  }
+  Write-Host '  Qual PC vai controlar este?'
+  for ($i = 0; $i -lt $pcs.Count; $i++) { Write-Host "    $($i + 1)) $($pcs[$i].Name)  $($pcs[$i].Ip)" }
+  $pick = Read-Host '  Digite o número'
+  if ($pick -match '^\d{1,3}$' -and [int]$pick -ge 1 -and [int]$pick -le $pcs.Count) { $ControllerIp = $pcs[[int]$pick - 1].Ip }
+}
+Ok "Só $ControllerIp poderá controlar este PC."
 
 # ---------------------------------------------------------------- rustdesk
 Step '2/5 RustDesk'
@@ -206,3 +224,5 @@ Falta fazer à mão:
   2. login.tailscale.com › Machines › desative "Key expiry" deste PC e do seu.
   3. login.tailscale.com › Settings › Device approval: ligado.
 "@ -ForegroundColor Cyan
+Write-Host "`nNo Gabriel Connect, em Ajustes › Conexão, coloque este IP: $((Get-TailscaleStatus).Self.TailscaleIPs[0])" -ForegroundColor Green
+exit 0

@@ -6,7 +6,9 @@
   Downloads the official RustDesk release from GitHub as a PORTABLE engine
   (no Windows service, nothing installed), verifies its SHA-256 against the
   digest GitHub publishes, and writes a client config so this copy never
-  registers with RustDesk's public ID server. No admin rights needed.
+  registers with RustDesk's public ID server.
+
+  Also installs Tailscale if missing (asks for admin rights) and opens its login.
 
   Engine folder: %LOCALAPPDATA%\GabrielConnect\engine\rustdesk.exe
   Gabriel Connect finds it there automatically.
@@ -15,6 +17,16 @@
 param([string]$Version = 'latest')
 
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+. (Join-Path $PSScriptRoot '..\tailscale.ps1')
+
+Write-Host "`n== 1/2 Tailscale" -ForegroundColor Cyan
+Install-Tailscale
+$st = Connect-Tailscale
+Write-Host "  [ok] Conectado. IP deste PC: $($st.Self.TailscaleIPs[0])" -ForegroundColor Green
+
+Write-Host "`n== 2/2 Motor de tela remota" -ForegroundColor Cyan
 $Engine = Join-Path $env:LOCALAPPDATA 'GabrielConnect\engine'
 $Exe = Join-Path $Engine 'rustdesk.exe'
 New-Item -ItemType Directory -Force -Path $Engine | Out-Null
@@ -27,6 +39,7 @@ if (-not $asset) { throw "Release $($rel.tag_name) has no x86_64 .exe asset." }
 
 Write-Host "RustDesk $($rel.tag_name): $($asset.name)"
 $tmp = "$Exe.download"
+Write-Host 'Baixando...'
 Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $tmp -UseBasicParsing
 
 $hash = (Get-FileHash $tmp -Algorithm SHA256).Hash.ToLower()
@@ -61,3 +74,5 @@ stop-service = 'Y'
 [IO.File]::WriteAllText($cfg, $toml, (New-Object Text.UTF8Encoding($false)))
 Write-Host "Config do cliente: $cfg (sem servidor público, sem aceitar conexões)" -ForegroundColor Green
 Write-Host "Motor pronto: $Exe" -ForegroundColor Green
+Write-Host "`nTudo pronto neste PC." -ForegroundColor Green
+exit 0
