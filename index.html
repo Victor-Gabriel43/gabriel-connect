@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Gabriel Connect</title>
+</head>
+<body>
+  <div id="app" class="app">
+    <!-- Title bar (custom: the native one is turned off in tauri.conf.json) -->
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="titlebar-left" data-tauri-drag-region>
+        <span id="tb-icon" class="tb-icon"></span>
+        <span class="tb-name">Gabriel Connect</span>
+        <span class="tb-sep"></span>
+        <span id="tb-subtitle" class="tb-sub">Sua conexão, mais perto.</span>
+      </div>
+      <div class="titlebar-buttons">
+        <button type="button" id="win-min" aria-label="Minimizar"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5h10" stroke="#c7cad1" stroke-width="1"/></svg></button>
+        <button type="button" id="win-max" aria-label="Maximizar"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x=".5" y=".5" width="9" height="9" rx="1.5" fill="none" stroke="#c7cad1" stroke-width="1"/></svg></button>
+        <button type="button" id="win-close" class="close" aria-label="Fechar"><svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5l9 9M9.5.5l-9 9" stroke="#c7cad1" stroke-width="1"/></svg></button>
+      </div>
+    </header>
+
+    <div id="body" class="body">
+      <nav id="sidebar" class="sidebar" aria-label="Navegação"></nav>
+      <main class="main">
+        <div class="topbar">
+          <span class="crumbs">Espaço pessoal<span class="crumb-sep">/</span><span id="crumb" class="crumb-cur">Visão geral</span></span>
+          <span class="private"><span id="lock-icon"></span>Conexão privada</span>
+        </div>
+        <div id="content" class="content"></div>
+        <footer class="footer">
+          <span id="footer-status" class="footer-status"></span>
+          <span>Gabriel Connect v1.0.0</span>
+        </footer>
+      </main>
+    </div>
+
+    <!-- Full-window session view and connecting dialog render here -->
+    <div id="session"></div>
+    <div id="overlay"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

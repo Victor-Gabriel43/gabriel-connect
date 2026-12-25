@@ -1,0 +1,11 @@
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+*.log
+# Never commit secrets or machine-specific config
+*.secret
+secrets/
+RustDesk2.toml
+# Machine-specific build folder
+src-tauri/.cargo/
