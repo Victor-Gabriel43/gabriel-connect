@@ -9,4 +9,4 @@ secrets/
 RustDesk2.toml
 # Machine-specific build folder
 src-tauri/.cargo/
-*-Controlado.exe
+/deploy/host/*.exe
