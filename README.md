@@ -66,6 +66,7 @@ Pré-requisitos: Node 20+, Rust (rustup), VS 2022 Build Tools (C++), WebView2.
 - Copia o app para `%LOCALAPPDATA%\Gabriel Connect`.
 - Instala o Tailscale, se faltar (instalador oficial, com SHA-256 conferido), e abre a página de login.
 - Cria uma regra no Firewall do Windows, `Gabriel Connect - Receber pedidos`: só o motor, só a porta 21118, só a rede privada (`100.64.0.0/10`).
+- O app passa a iniciar com o Windows. Dá para desligar em Ajustes.
 - O app grava as opções do motor em `%APPDATA%\RustDesk\config\RustDesk2.toml`. A primeira cópia do arquivo antigo fica em `RustDesk2.toml.bak`.
 
 ## Acesso sem ninguém do lado (em teste)

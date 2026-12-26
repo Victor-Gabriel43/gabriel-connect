@@ -10,6 +10,14 @@
   !insertmacro GC_CLOSE_ENGINE
 !macroend
 
+; Removes the firewall permission (Windows asks). Skipped on updates and silent runs.
+!macro NSIS_HOOK_POSTUNINSTALL
+  ${If} $UpdateMode <> 1
+  ${AndIfNot} ${Silent}
+    ExecShellWait "runas" "$SYSDIR\netsh.exe" 'advfirewall firewall delete rule name="Gabriel Connect - Receber pedidos"' SW_HIDE
+  ${EndIf}
+!macroend
+
 ; Runs after the app files are copied: Tailscale, its login and the firewall permission.
 ; Sysnative: this installer is 32-bit and the script needs the 64-bit PowerShell.
 !macro NSIS_HOOK_POSTINSTALL

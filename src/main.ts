@@ -811,7 +811,13 @@ async function boot() {
   ui.history = await call<Session[]>("get_history");
   ui.status = await call<Status>("get_status");
   if (!ui.status.checked_at) ui.status = null;
-  if (inTauri) ui.autostart = await autostartIsOn().catch(() => false);
+  if (inTauri) {
+    // Like AnyDesk installed: on by default, so this PC can be reached after a restart. Only once; the switch rules after that.
+    if (!localStorage.getItem("autostart-set")) {
+      await autostartOn().then(() => localStorage.setItem("autostart-set", "1")).catch(() => {});
+    }
+    ui.autostart = await autostartIsOn().catch(() => false);
+  }
   $("app-version").textContent = `Gabriel Connect v${__APP_VERSION__}`;
   render();
 
