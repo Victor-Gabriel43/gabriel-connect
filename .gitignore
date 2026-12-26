@@ -2,6 +2,7 @@ node_modules/
 dist/
 src-tauri/target/
 src-tauri/gen/
+src-tauri/engine/
 *.log
 # Never commit secrets or machine-specific config
 *.secret

@@ -12,6 +12,7 @@ export type Config = {
   host_ip: string;
   rustdesk_path: string;
   notify_offline: boolean;
+  accept_requests: boolean;
 };
 
 export type Session = { start: number; end: number | null; route: string; status: string };
@@ -19,7 +20,12 @@ export type Session = { start: number; end: number | null; route: string; status
 export type Status = {
   tailscale_installed: boolean;
   tailscale_ok: boolean;
+  self_online: boolean;
+  host_is_self: boolean;
   self_ip: string | null;
+  self_code: string | null;
+  host_code: string | null;
+  accepting: boolean;
   host_configured: boolean;
   host_in_tailnet: boolean;
   host_ip_is_tailnet: boolean;
@@ -48,6 +54,7 @@ const demo = {
     host_ip: "100.101.102.103",
     rustdesk_path: "",
     notify_offline: true,
+    accept_requests: true,
   } as Config,
   history: [
     { start: now() - 3600, end: now() - 3600 + 1458, route: "Direta", status: "Concluída" },
@@ -55,7 +62,7 @@ const demo = {
     { start: now() - 3 * 86400, end: now() - 3 * 86400 + 754, route: "Retransmitida", status: "Concluída" },
   ] as Session[],
   status: {
-    tailscale_installed: true, tailscale_ok: true, self_ip: "100.64.0.7",
+    tailscale_installed: true, tailscale_ok: true, self_online: true, host_is_self: false, self_ip: "100.64.0.7", self_code: "000 000 777", host_code: "242 498 317", accepting: true,
     host_configured: true, host_in_tailnet: true, host_ip_is_tailnet: true,
     host_online: true, port_open: true, latency_ms: 24, route: "Direta",
     self_key_expiry_off: true, host_key_expiry_off: true, rustdesk_found: true,
@@ -72,12 +79,17 @@ async function demoInvoke(cmd: string, args?: Record<string, unknown>): Promise<
     case "get_status":
     case "refresh_status": return { ...demo.status, checked_at: now() };
     case "get_history": return [...demo.history];
+    case "set_target":
+      if (String(args!.code).replace(/\D/g, "").length !== 9) throw "Número incorreto. Confira os 9 números na tela do outro computador.";
+      return { ...demo.config };
+    case "set_accepting":
+      demo.config.accept_requests = demo.status.accepting = args!.on as boolean; demoEmit(); return null;
     case "clear_history": demo.history = []; return null;
     case "connect":
       setTimeout(() => { demo.status.session_active = true; demo.status.session_start = now(); demoEmit(); }, 2500);
       return null;
     case "end_session":
-      if (demo.status.session_start) {
+      if (demo.status.session_start) { // the real app writes this in Rust
         demo.history.unshift({ start: demo.status.session_start, end: now(), route: "Direta", status: "Concluída" });
       }
       demo.status.session_active = false; demo.status.session_start = null; demoEmit();

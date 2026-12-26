@@ -89,6 +89,8 @@ input { user-select: text; }
 .crumb-cur { color: var(--text); }
 .private { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .content { flex: 1 1 auto; display: flex; flex-direction: column; gap: 20px; padding: 26px 36px 24px; min-height: 0; overflow-y: auto; }
+/* Cards hide overflow, so a card that shrinks cuts its rows: let the page scroll instead. */
+.content > * { flex-shrink: 0; }
 .footer { height: 30px; flex: 0 0 30px; display: flex; align-items: center; justify-content: space-between; padding: 0 36px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--muted); }
 .footer-status { display: flex; align-items: center; gap: 6px; }
 
@@ -133,6 +135,17 @@ input { user-select: text; }
 .empty { padding: 26px 20px; font-size: 13px; color: var(--muted); }
 
 /* ---------- overview ---------- */
+.numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.num-card { display: flex; flex-direction: column; gap: 14px; padding: 20px 22px; border-radius: 16px; background: var(--card); border: 1px solid var(--line-3); }
+.num-head { display: flex; align-items: center; justify-content: space-between; height: 22px; }
+.num-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.num-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; height: 46px; }
+.num { font-family: var(--mono); font-size: 28px; font-weight: 600; letter-spacing: .02em; color: var(--text); white-space: nowrap; user-select: text; }
+input.num { flex: 1 1 auto; min-width: 0; width: 0; height: 46px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-3); background: var(--card-2); font-size: 22px; outline: none; }
+input.num:focus { border-color: var(--accent); }
+input.num::placeholder { color: var(--dim); }
+.num-note { display: flex; align-items: center; gap: 8px; min-height: 18px; font-size: 12.5px; color: var(--muted); }
+.num-note.err { color: var(--bad); }
 .device { position: relative; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: var(--card); border: 1px solid var(--line-3); box-shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 20px 50px rgba(0,0,0,.35); flex: 0 0 auto; }
 .device-glow { position: absolute; right: -80px; top: -120px; width: 620px; height: 520px; background: radial-gradient(closest-side, rgba(33,110,225,.16), transparent); pointer-events: none; }
 .device-body { position: relative; display: flex; align-items: center; gap: 40px; padding: 28px 32px 26px; }
@@ -172,7 +185,7 @@ input { user-select: text; }
 
 /* ---------- history ---------- */
 .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 9px; background: var(--card-2); border: 1px solid var(--line-3); }
-.seg button { height: 28px; padding: 0 14px; border: none; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12.5px; cursor: pointer; }
+.seg button { height: 28px; padding: 0 14px; border: none; border-radius: 7px; background: transparent; color: var(--muted); font-size: 12.5px; cursor: pointer; white-space: nowrap; }
 .seg button[aria-pressed="true"] { background: var(--raised); color: var(--text); }
 .search { display: flex; align-items: center; gap: 8px; width: 220px; height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line-3); background: var(--card-2); }
 .search input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; color: var(--text); font-size: 12.5px; font-family: inherit; }
@@ -219,7 +232,7 @@ input { user-select: text; }
 .check.info { color: var(--muted); }
 
 /* ---------- settings ---------- */
-.settings { display: flex; gap: 28px; flex: 0 0 auto; }
+.settings { display: flex; gap: 28px; }
 .subnav { flex: 0 0 180px; display: flex; flex-direction: column; gap: 2px; }
 .subnav a { display: flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 8px; color: var(--soft); font-size: 13px; }
 .subnav a.active { background: var(--raised); color: var(--text); }

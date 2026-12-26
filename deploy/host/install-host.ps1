@@ -9,7 +9,7 @@
   What it does:
     1. Installs Tailscale if missing, opens its login and turns on unattended mode
        (keeps the tunnel up before anyone logs in to Windows).
-    2. Installs RustDesk (official MSI from GitHub, SHA-256 checked) and its Windows service.
+    2. Installs RustDesk (official MSI, carried by the installer) and its Windows service.
     3. Sets a permanent password and hardens RustDesk:
          - no public ID server (invisible on the internet)
          - direct IP access on port 21118 only
@@ -121,7 +121,7 @@ while (-not $ControllerIp) {
   }
   Write-Host '  Qual PC vai controlar este?'
   for ($i = 0; $i -lt $pcs.Count; $i++) { Write-Host "    $($i + 1)) $($pcs[$i].Name)  $($pcs[$i].Ip)" }
-  $pick = Read-Host '  Digite o número'
+  $pick = (Read-Host "  Digite só o número (1 a $($pcs.Count)) e aperte Enter").Trim(' ', '.', ')')
   if ($pick -match '^\d{1,3}$' -and [int]$pick -ge 1 -and [int]$pick -le $pcs.Count) { $ControllerIp = $pcs[[int]$pick - 1].Ip }
 }
 Ok "Só $ControllerIp poderá controlar este PC."
@@ -129,22 +129,21 @@ Ok "Só $ControllerIp poderá controlar este PC."
 # ---------------------------------------------------------------- rustdesk
 Step '2/5 RustDesk'
 if (-not (Test-Path $RustDesk)) {
-  # winget no longer lists RustDesk, so get the official MSI. No published SHA-256, no install.
-  $ProgressPreference = 'SilentlyContinue'
-  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-  $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/rustdesk/rustdesk/releases/latest' -UseBasicParsing
-  $asset = $rel.assets | Where-Object { $_.name -match '^rustdesk-[\d.]+-x86_64\.msi$' } | Select-Object -First 1
-  if (-not $asset) { Fail "A versão $($rel.tag_name) não tem o instalador .msi."; exit 1 }
-  if ($asset.digest -notmatch '^sha256:[0-9a-fA-F]{64}$') { Fail 'O GitHub não publicou o SHA-256. Nada foi instalado.'; exit 1 }
-  Write-Host "  Baixando $($asset.name)..."
-  $msi = Join-Path $env:TEMP $asset.name
-  Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $msi -UseBasicParsing
-  $hash = (Get-FileHash $msi -Algorithm SHA256).Hash
-  if ("sha256:$hash" -ne $asset.digest) { Remove-Item $msi; Fail 'O SHA-256 não bate. Nada foi instalado.'; exit 1 }
-  Ok "SHA-256 confere: $hash"
-  $run = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru
-  Remove-Item $msi -ErrorAction SilentlyContinue
-  if ($run.ExitCode -notin 0, 3010) { Fail "O instalador do RustDesk falhou (código $($run.ExitCode))."; exit 1 }
+  # The official MSI comes inside this installer (see deploy/get-engine.ps1).
+  $msi = Join-Path $PSScriptRoot 'rustdesk.msi'
+  if (-not (Test-Path $msi)) { Fail 'O motor não veio com o instalador. Baixe o instalador de novo.'; exit 1 }
+  $log = Join-Path $env:TEMP 'gabriel-connect-rustdesk.log'
+  $run = Start-Process msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart /l*v `"$log`"" -Wait -PassThru
+  if ($run.ExitCode -notin 0, 3010) {
+    Fail "O instalador do RustDesk falhou (código $($run.ExitCode)). Registro: $log"
+    # "Return value 3" marks the step that made Windows Installer give up.
+    Select-String -Path $log -Pattern 'Return value 3' -Context 6, 0 | Select-Object -First 1 | Out-String | Write-Host
+    # The log goes only to the PC the person just chose.
+    $ErrorActionPreference = 'Continue'
+    & $Tailscale file cp $log "${ControllerIp}:"
+    if ($LASTEXITCODE -eq 0) { Ok 'Registro enviado para o PC que controla (pasta Downloads).' }
+    exit 1
+  }
   if (-not (Test-Path $RustDesk)) { Fail 'A instalação do RustDesk falhou.'; exit 1 }
 }
 Ok "RustDesk em $RustDesk"
@@ -159,14 +158,18 @@ Ok 'Serviço RustDesk instalado e automático.'
 # --------------------------------------------------------- password + harden
 Step '3/5 Senha e proteções do RustDesk'
 Write-Host '  Crie uma senha forte (20+ caracteres). Ela NÃO aparece na tela e NÃO fica salva em arquivo.'
-$sec1 = Read-Host '  Senha permanente' -AsSecureString
-$sec2 = Read-Host '  Repita a senha' -AsSecureString
-$p1 = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec1))
-$p2 = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec2))
-if ($p1 -ne $p2) { Fail 'As senhas não batem.'; exit 1 }
-if ($p1.Length -lt 20) { Fail 'Use pelo menos 20 caracteres.'; exit 1 }
-# PowerShell 5.1 does not escape these when it calls a program: the saved password would differ.
-if ($p1 -match '["\\]') { Fail 'Não use aspas duplas nem barra invertida na senha.'; exit 1 }
+# A typo asks again instead of ending the whole installation.
+while ($true) {
+  $sec1 = Read-Host '  Senha permanente' -AsSecureString
+  $sec2 = Read-Host '  Repita a senha' -AsSecureString
+  $p1 = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec1))
+  $p2 = [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec2))
+  if ($p1 -cne $p2) { Warn 'As senhas não batem. Digite de novo.'; continue }
+  if ($p1.Length -lt 20) { Warn 'Use pelo menos 20 caracteres. Digite de novo.'; continue }
+  # PowerShell 5.1 does not escape these when it calls a program: the saved password would differ.
+  if ($p1 -match '["\\]') { Warn 'Não use aspas duplas nem barra invertida. Digite de novo.'; continue }
+  break
+}
 $answer = (& $RustDesk --password $p1 | Out-String).Trim()
 $p1 = $null; $p2 = $null
 if ($answer -notmatch 'Done!') { Fail "O RustDesk não aceitou a senha: $answer"; exit 1 }

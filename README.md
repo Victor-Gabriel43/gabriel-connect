@@ -1,27 +1,42 @@
 # Gabriel Connect
 
+Acesso remoto privado entre os seus computadores, no estilo do AnyDesk.
+
 ## Baixar
 
-[![Baixar para o PC controlado](docs/baixar-controlado.svg)](https://github.com/Victor-Gabriel43/gabriel-connect/releases/latest/download/GabrielConnect-PC-Controlado.exe)
+[![Baixar o Gabriel Connect](docs/baixar.svg)](https://github.com/Victor-Gabriel43/gabriel-connect/releases/latest/download/GabrielConnect.exe)
 
-[![Baixar para o PC que controla](docs/baixar-controle.svg)](https://github.com/Victor-Gabriel43/gabriel-connect/releases/latest/download/Gabriel.Connect_1.0.0_x64-setup.exe)
+O mesmo instalador serve para os dois computadores.
 
-Clique, abra o arquivo baixado e siga o que aparecer na tela.
+## Usar
 
-Acesso remoto privado ao computador do mercado (Bananeiras) a partir do PC de casa (João Pessoa).
+1. Instale nos dois PCs. Entre na **mesma conta** do Tailscale nos dois.
+2. No PC que vai ser acessado, deixe o Gabriel Connect aberto. O número dele aparece na tela.
+3. No seu PC, digite esse número e clique em **Conectar**.
+4. A pessoa do outro lado clica em **Aceitar**. Pronto: você vê a tela e usa o mouse e o teclado.
+
+O Windows pode mostrar "O Windows protegeu o computador", porque o instalador não tem assinatura digital paga.
+Se você baixou desta página: **Mais informações › Executar assim mesmo**.
 
 ## Como funciona
 
 ```
-PC de casa (João Pessoa)                     PC do mercado (Bananeiras)
- Gabriel Connect (Tauri)                      Serviço RustDesk (sem ninguém do lado)
-   └ abre o RustDesk (portátil) ─ WireGuard ─ porta 21118, só aceita o IP do PC de casa
- Tailscale                                    Tailscale (modo unattended)
+Seu PC                                       Outro PC
+ Gabriel Connect                              Gabriel Connect
+   └ abre a tela remota ────── WireGuard ───── motor escondido, porta 21118
+ Tailscale (mesma conta)                      └ mostra o pedido: Aceitar ou recusar
 ```
 
+- **Número:** 9 dígitos, calculados do endereço do PC no Tailscale. Os 2 últimos conferem erro de digitação.
 - **Rede:** Tailscale (WireGuard). Atravessa CGNAT, sem VPS e sem abrir porta no roteador.
-- **Motor de tela remota:** RustDesk oficial, por IP direto dentro do túnel. Sem servidor público de ID.
+- **Motor de tela remota:** RustDesk oficial, que já vem dentro. Sem servidor público de ID.
 - **App:** Tauri v2 (Rust + WebView2). A interface vem do design feito no Claude Design.
+
+### Limites
+
+- Sem ninguém do outro lado para aceitar, não entra. O acesso sem ninguém usa o `deploy/host/` (em teste).
+- Para controlar também janelas de administrador, a pessoa de lá clica em **Aceitar e elevar** e confirma o aviso do Windows.
+- A janela com a tela remota ainda é a do RustDesk.
 
 ## Estrutura
 
@@ -29,38 +44,31 @@ PC de casa (João Pessoa)                     PC do mercado (Bananeiras)
 |---|---|
 | `src/` | Interface (TypeScript + CSS) — `main.ts` telas, `api.ts` ponte com o Rust, `icons.ts` |
 | `src-tauri/src/lib.rs` | Backend: status do Tailscale, teste da porta, abrir/encerrar sessão, histórico, bandeja |
-| `deploy/host/` | `install-host.ps1` prepara o PC controlado; `host-installer.nsi` gera o instalador dele |
-| `deploy/client/setup-client.ps1` | Tailscale e RustDesk portátil no PC de casa (o instalador do app roda sozinho) |
+| `deploy/client/setup-client.ps1` | Tailscale e permissão no firewall (o instalador do app roda sozinho) |
+| `deploy/host/` | Acesso sem ninguém do lado, com senha e serviço do RustDesk. Em teste |
 
 ## Desenvolvimento
 
 ```powershell
 npm install
+powershell -ExecutionPolicy Bypass -File deploy\get-engine.ps1   # uma vez: motor RustDesk, com SHA-256 fixo
 npm run tauri dev      # app com hot reload
 npm run dev            # só a interface no navegador, com dados de exemplo
 npm run tauri build    # instalador do app, em target/release/bundle/nsis/
-& "$env:LOCALAPPDATA\tauri\NSIS-3.13\makensis.exe" deploy\host\host-installer.nsi   # instalador do PC controlado
+cargo test --lib --manifest-path src-tauri/Cargo.toml   # testes do backend
+& "$env:LOCALAPPDATA\tauri\NSIS-3.13\makensis.exe" deploy\host\host-installer.nsi   # instalador do acesso sem ninguém do lado
 ```
 
 Pré-requisitos: Node 20+, Rust (rustup), VS 2022 Build Tools (C++), WebView2.
 
-## Instalar
+## O que o instalador altera
 
-Baixe em [Releases](../../releases/latest). Comece pelo PC que vai controlar.
+- Copia o app para `%LOCALAPPDATA%\Gabriel Connect`.
+- Instala o Tailscale, se faltar (instalador oficial, com SHA-256 conferido), e abre a página de login.
+- Cria uma regra no Firewall do Windows, `Gabriel Connect - Receber pedidos`: só o motor, só a porta 21118, só a rede privada (`100.64.0.0/10`).
+- O app grava as opções do motor em `%APPDATA%\RustDesk\config\RustDesk2.toml`. A primeira cópia do arquivo antigo fica em `RustDesk2.toml.bak`.
 
-1. **PC que controla:** abra `Gabriel.Connect_1.0.0_x64-setup.exe`.
-2. **PC controlado:** abra `GabrielConnect-PC-Controlado.exe`.
-
-Cada instalador baixa o que falta e abre a página de login do Tailscale. Use a **mesma conta** nos dois.
-No PC controlado, ele pergunta qual PC pode controlar e pede uma senha nova (20 caracteres ou mais, sem aspas duplas nem barra invertida).
-No fim, ele mostra o IP para colocar no app, em Ajustes › Conexão.
-
-O Windows pode mostrar "O Windows protegeu o computador", porque os instaladores não têm assinatura digital paga.
-Se você baixou desta página: **Mais informações › Executar assim mesmo**.
-
-Depois, à mão: 2FA no RustDesk, "Disable key expiry" nos dois PCs no painel do Tailscale, BIOS "Restore on AC power loss".
-
-## O instalador do PC controlado
+## Acesso sem ninguém do lado (em teste)
 
 ### O que ele altera
 
@@ -81,9 +89,14 @@ powercfg /change hibernate-timeout-ac 0    # idem
 
 Depois desinstale o RustDesk em Configurações › Aplicativos. Se o Tailscale não for mais usado, desinstale também.
 
+## Licença do motor
+
+Os instaladores levam o [RustDesk 1.5.5](https://github.com/rustdesk/rustdesk/tree/1.5.5) oficial, sem modificação, sob a licença AGPL-3.0. O código-fonte e a licença estão nesse link.
+
 ## Segurança
 
-- O mercado não registra em servidor público; só aceita conexões vindas do túnel e do IP do PC de casa.
+- Quem não está na sua conta do Tailscale não consegue nem pedir acesso.
+- Cada acesso precisa do clique de quem está no PC. Dá para desligar os pedidos na tela inicial.
 - O app se recusa a conectar em IP fora de `100.64.0.0/10`.
-- O aviso de sessão do RustDesk fica sempre visível no mercado. Seu pai e quem usa o PC devem saber do acesso.
-- Senhas não ficam em arquivo nem no repositório.
+- A pessoa acessada vê a sessão aberta e pode encerrar.
+- Este projeto não grava senhas em arquivo nem no repositório.
